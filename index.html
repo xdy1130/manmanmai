@@ -1247,10 +1247,10 @@
         <button class="btn btn-icon btn-ghost" id="authDrawerClose" type="button" aria-label="关闭"><i data-lucide="x"></i></button>
       </div>
       <label>邮箱
-        <input id="authEmail" type="email" autocomplete="username" placeholder="you@example.com">
+        <input id="authEmail" required type="email" autocomplete="username" placeholder="you@example.com">
       </label>
       <label>密码
-        <input id="authPassword" type="password" autocomplete="current-password" placeholder="至少 6 位">
+        <input id="authPassword" required type="password" autocomplete="current-password" placeholder="至少 6 位">
       </label>
       <div class="auth-actions">
         <button class="btn btn-primary" id="signInBtn" type="submit"><i data-lucide="log-in"></i>登录</button>
@@ -1288,7 +1288,7 @@
           <div class="card stack"><p class="muted small">系统会在本机自动保留最近 30 个版本，也可以导出完整备份。</p><div class="btn-row"><button class="btn" id="restoreAutoBackupBtn"><i data-lucide="history"></i>恢复最近版本</button><button class="btn" id="exportBtn"><i data-lucide="file-down"></i>导出备份</button><button class="btn" id="importBtn"><i data-lucide="file-up"></i>导入备份</button></div><input id="importFile" type="file" accept="application/json" hidden></div>
         </section>
         <section class="stack" data-settings-section="sync" hidden>
-          <section class="card stack sync-card" id="syncPanel"><div class="sync-top"><div class="sync-account"><span class="muted small">当前账号</span><strong id="syncAccount">未登录</strong></div><button class="btn" id="openAuthDrawerBtn" type="button"><i data-lucide="user-circle"></i>登录 / 注册</button></div><p class="muted small">登录后，保存的数据会自动同步到同一账号的其他设备。</p><div class="sync-status"><span id="syncStatus">未配置同步</span><strong id="syncUpdatedAt"></strong></div><button class="btn btn-danger" id="signOutBtn" type="button" hidden><i data-lucide="log-out"></i>退出当前账号</button></section>
+          <section class="card stack sync-card" id="syncPanel"><div class="sync-top"><div class="sync-account"><span class="muted small">当前账号</span><strong id="syncAccount">未登录</strong></div><button class="btn" id="openAuthDrawerBtn" type="button"><i data-lucide="user-circle"></i>登录 / 注册</button></div><p class="muted small">登录后，保存的数据会自动同步到同一账号的其他设备。</p><div class="sync-status"><span id="syncStatus">未配置同步</span><strong id="syncUpdatedAt"></strong></div><button class="btn" id="retryAccountBtn" type="button" hidden>重试连接</button><button class="btn btn-danger" id="signOutBtn" type="button" hidden><i data-lucide="log-out"></i>退出当前账号</button></section>
         </section>
       </div>
     </section>
@@ -1297,7 +1297,7 @@
   <div class="toast" id="toast" role="status"></div>
 
   <script src="migrations.js"></script>
-  <script src="storage.js"></script>
+  <script src="storage.js?v=login-20261210"></script>
   <script src="offline.js"></script>
   <script src="inventory.js"></script>
   <script src="refunds.js"></script>
@@ -1358,18 +1358,6 @@
       inventoryUnits: [...defaultInventoryUnits],
       wardrobeCategories: ['上装', '下装', '外套', '鞋包', '配饰', '套装'],
       wardrobe: [], /* 用户首次使用时从空衣橱开始 */
-      /* 示例衣物不作为真实数据注入；样例由空状态界面展示 */
-      /*
-        { id: 'wardrobe-knit', name: '米白针织衫', category: '上装', color: '米白', style: '通勤', season: '春秋', wearCount: 9, lastWorn: '2026-08-26', status: 'keep' },
-        { id: 'wardrobe-pants', name: '黑色直筒裤', category: '下装', color: '黑色', style: '通勤', season: '四季', wearCount: 15, lastWorn: '2026-08-30', status: 'keep' },
-        { id: 'wardrobe-trench', name: '卡其短风衣', category: '外套', color: '卡其', style: '通勤', season: '春秋', wearCount: 3, lastWorn: '2026-05-15', status: 'observe' },
-        { id: 'wardrobe-jeans', name: '蓝色直筒牛仔裤', category: '下装', color: '牛仔蓝', style: '休闲', season: '四季', wearCount: 5, lastWorn: '2026-07-02', status: 'keep' },
-        { id: 'wardrobe-tee', name: '白色基础T恤', category: '上装', color: '白色', style: '休闲', season: '夏', wearCount: 2, lastWorn: '2026-06-12', status: 'observe' },
-        { id: 'wardrobe-loafer', name: '米色乐福鞋', category: '鞋包', color: '米色', style: '通勤', season: '四季', wearCount: 1, lastWorn: '2026-05-02', status: 'observe' },
-        { id: 'wardrobe-dress', name: '红色连衣裙', category: '上装', color: '红色', style: '正式', season: '夏', wearCount: 1, lastWorn: '2025-12-01', status: 'observe' },
-        { id: 'wardrobe-hoodie', name: '灰色连帽卫衣', category: '上装', color: '灰色', style: '休闲', season: '秋冬', wearCount: 2, lastWorn: '2025-11-11', status: 'observe' }
-      ],
-      */
       wardrobeOutfits: [],
       wardrobeWearLogs: [],
       expenses: [],
@@ -1384,7 +1372,18 @@
     let authUser = null;
     let syncTimer = null;
     let autoSyncTimer = null;
-    let isAutoSyncing = false;
+    let authBusy = false;
+    let returnToSyncSettings = false;
+    let authEpoch = 0;
+    let firstSyncPending = false;
+    let syncFlight = null;
+    let restoreFlight = null;
+    let restoreTimer = null;
+    let restoreAttempts = 0;
+    let restoreNeedsRetry = false;
+    let lastRestoreAttempt = 0;
+    let firstSyncDirty = false;
+    const restoreDelays = [5000, 20000, 60000, 60000];
     let isApplyingCloudState = false;
     let lastPersistError = null;
     let pendingDecision = null;
@@ -1544,33 +1543,53 @@
     function saveSyncConfig() { setPreference(SYNC_CONFIG_KEY, JSON.stringify(syncConfig)); }
     function hasSyncConfig() { return Boolean(syncConfig.supabaseUrl && syncConfig.anonKey); }
     function normalizeSupabaseUrl(url) { return String(url || '').trim().replace(/\/+$/, ''); }
+    // Abort the underlying network call, so a timed-out password request cannot
+    // later overwrite the session created by a newer login.
+    async function boundedCloudFetch(input, init = {}) {
+      const upstream = init.signal || input?.signal;
+      if (typeof AbortSignal !== 'undefined' && AbortSignal.timeout && (!upstream || AbortSignal.any)) {
+        const timeout = AbortSignal.timeout(15000);
+        return fetch(input, { ...init, signal: upstream ? AbortSignal.any([upstream, timeout]) : timeout });
+      }
+      const controller = new AbortController();
+      const cancel = () => controller.abort();
+      if (upstream?.aborted) cancel();
+      else upstream?.addEventListener('abort', cancel, { once: true });
+      // fetch() resolves at the headers. Keep the deadline active while the SDK
+      // consumes JSON, even on older WebViews without AbortSignal.timeout/any.
+      const timer = setTimeout(() => { cancel(); upstream?.removeEventListener('abort', cancel); }, 15000);
+      try { return await fetch(input, { ...init, signal: controller.signal }); }
+      catch (error) { clearTimeout(timer); upstream?.removeEventListener('abort', cancel); throw error; }
+    }
     function getSupabaseClient() {
       if (!hasSyncConfig()) throw new Error('云端连接未配置');
-      if (!window.supabase) throw new Error('Supabase 脚本加载失败，请检查网络');
-      if (!supabaseClient) supabaseClient = window.supabase.createClient(normalizeSupabaseUrl(syncConfig.supabaseUrl), syncConfig.anonKey);
+      if (!supabaseClient) {
+        supabaseClient = window.supabase.createClient(normalizeSupabaseUrl(syncConfig.supabaseUrl), syncConfig.anonKey, {
+          global: { fetch: boundedCloudFetch }
+        });
+      }
       return supabaseClient;
     }
     function loadSupabaseScript() {
-      if (window.supabase) return Promise.resolve();
+      if (typeof window.supabase?.createClient === 'function') return Promise.resolve();
       if (supabaseScriptPromise) return supabaseScriptPromise;
-      supabaseScriptPromise = new Promise((resolve, reject) => {
+      const loading = new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
-        script.onload = resolve;
-        script.onerror = () => reject(new Error('Supabase 脚本加载失败，请检查网络'));
+        const finish = error => {
+          clearTimeout(timer);
+          script.onload = script.onerror = null;
+          if (error) { script.remove(); reject(error); }
+          else resolve();
+        };
+        const timer = setTimeout(() => finish(new Error('登录组件加载超时，请重试。')), 12000);
+        script.src = './vendor/supabase-2.120.0.js';
+        script.onload = () => finish(typeof window.supabase?.createClient === 'function' ? null : new Error('登录组件未正确加载，请重试。'));
+        script.onerror = () => finish(new Error('登录组件加载失败，请检查网络后重试。'));
         document.head.appendChild(script);
       });
-      return supabaseScriptPromise;
-    }
-    async function refreshAuthUser() {
-      if (!hasSyncConfig()) { authUser = null; return null; }
-      await loadSupabaseScript();
-      const client = getSupabaseClient();
-      const { data, error } = await client.auth.getUser();
-      if (error) authUser = null;
-      else if (data.user) activateAccountState(data.user);
-      else authUser = null;
-      return authUser;
+      supabaseScriptPromise = loading;
+      loading.catch(() => { if (supabaseScriptPromise === loading) supabaseScriptPromise = null; });
+      return loading;
     }
     function setSyncStatus(message, updatedAt = syncConfig.lastSyncedAt) {
       const status = byId('syncStatus');
@@ -1588,6 +1607,13 @@
     function friendlyAuthError(error) {
       const raw = String(error?.message || error || '');
       const lower = raw.toLowerCase();
+      const status = Number(error?.status);
+      if (isAuthGatewayError(error) || (status >= 500 && status <= 599)) return `登录服务暂时不可用（HTTP ${status}），请稍后重试。`;
+      if (status === 429) return '操作过于频繁，请稍后再试。';
+      if (error?.code === 'invalid_credentials') return '邮箱或密码不对，请检查后再登录。';
+      if (['email_not_confirmed', 'email_unconfirmed'].includes(error?.code)) return '邮箱还没确认，请先去邮箱点确认链接后再登录。';
+      if (raw.startsWith('登录组件')) return raw;
+      if (error?.name === 'AbortError' || lower.includes('aborted') || lower.includes('timeout')) return '连接超时，请稍后重试。';
       if (lower.includes('email not confirmed')) return `邮箱还没确认，请先去邮箱点确认链接后再登录。`;
       if (lower.includes('invalid login credentials')) return `邮箱或密码不对，请检查后再登录。`;
       if (lower.includes('email rate limit exceeded')) return `确认邮件发送太频繁了，请过一会儿再试。`;
@@ -1595,7 +1621,7 @@
       if (lower.includes('password') && lower.includes('6')) return `密码至少需要 6 位。`;
       if (lower.includes('signup disabled')) return `当前项目没有开启邮箱注册，请在 Supabase 后台开启 Email 注册。`;
       if (lower.includes('network') || lower.includes('failed to fetch')) return `网络连接失败，请检查网络后再试。`;
-      return raw ? `操作失败：${raw}` : '操作失败，请稍后再试。';
+      return '操作失败，请稍后再试。';
     }
     function setAuthStatus() {
       if (!hasSyncConfig()) { setSyncStatus('未配置同步'); renderSyncPanel(); return; }
@@ -1624,13 +1650,20 @@
       if (profileAuth) profileAuth.textContent = authUser ? '已登录' : '登录';
     }
     function openAuthDrawer() {
+      if (authUser) { openSettingsDrawer('sync'); return; }
       const drawer = byId('authDrawer');
-      setAuthMessage('');
+      returnToSyncSettings = byId('settingsDrawer').classList.contains('open');
+      if (returnToSyncSettings) byId('settingsDrawer').classList.remove('open');
+      if (!authBusy) setAuthMessage('');
       drawer.classList.add('open');
       setTimeout(() => byId('authEmail')?.focus(), 80);
     }
     function closeAuthDrawer() {
       byId('authDrawer').classList.remove('open');
+      if (returnToSyncSettings) {
+        returnToSyncSettings = false;
+        openSettingsDrawer('sync');
+      }
     }
     function mergeById(localItems = [], remoteItems = []) {
       const items = new Map();
@@ -1712,30 +1745,36 @@
       );
     }
     async function fetchCloudState() {
-      const user = authUser || await refreshAuthUser();
-      if (!user) throw new Error('请先登录 Supabase 账号');
+      const user = authUser;
+      if (!user) throw new Error('请先登录账号');
       const { data, error } = await getSupabaseClient().from('app_state').select('data').eq('user_id', user.id).maybeSingle();
       if (error) throw new Error(`云端读取失败：${error.message}`);
       return data?.data || null;
     }
     async function pushCloudState(showMessage = false) {
       if (!hasSyncConfig() || isApplyingCloudState) return;
-      const user = authUser || await refreshAuthUser();
-      if (!user) { setAuthStatus(); return; }
+      const user = authUser;
+      if (!user) return;
+      const epoch = authEpoch;
       const now = new Date().toISOString();
       const storeKey = currentStoreKey; const through = Date.now(); const snapshot = structuredClone(state);
       const { error } = await getSupabaseClient().from('app_state').upsert({ id: user.id, user_id: user.id, data: snapshot, updated_at: now });
       if (error) throw new Error(`云端保存失败：${error.message}`);
+      if (!scopeMatches(user.id, storeKey, epoch)) return;
       await getSupabaseClient().from('app_state_events').insert({ user_id: user.id, device_id: DEVICE_ID, changed_at: now, domains: ['inventory', 'wardrobe', 'outfits', 'expenses'], state_version: now });
+      if (!scopeMatches(user.id, storeKey, epoch)) return;
       syncConfig.lastSyncedAt = now;
       saveSyncConfig();
       await offlineWriteQueue.catch(() => {});
       await clearOfflineOutbox(storeKey, through);
+      if (!scopeMatches(user.id, storeKey, epoch)) return;
       setSyncStatus(`已同步到云端（${wardrobeItems().length} 件衣物）`, now);
       if (showMessage) showToast('已推送到云端');
     }
     async function pullCloudState(showMessage = false) {
+      const userId = authUser?.id, storeKey = currentStoreKey, epoch = authEpoch;
       const remoteState = await fetchCloudState();
+      if (!scopeMatches(userId, storeKey, epoch)) return;
       if (!remoteState) {
         if (hasPersonalData(state)) {
           await pushCloudState(false);
@@ -1753,37 +1792,51 @@
       } finally { isApplyingCloudState = false; }
       renderAll();
       await pushCloudState(false);
+      if (!scopeMatches(userId, storeKey, epoch)) return;
       setSyncStatus(`已从云端合并（${wardrobeItems().length} 件衣物）`);
       if (showMessage) showToast('已从云端拉取');
     }
     function queueCloudSave() {
       if (!hasSyncConfig() || !authUser || isApplyingCloudState) return;
       clearTimeout(syncTimer);
+      const userId = authUser.id, storeKey = currentStoreKey, epoch = authEpoch;
+      if (firstSyncPending) { firstSyncDirty = true; setSyncStatus('本机已保存，待云端数据读取成功后同步'); return; }
       setSyncStatus('正在同步最新衣橱数据…');
       syncTimer = setTimeout(async () => {
         for (let attempt = 0; attempt < 3; attempt += 1) {
+          if (!scopeMatches(userId, storeKey, epoch)) return;
           try { await pushCloudState(); return; } catch (error) {
-            if (attempt === 2) setSyncStatus(`同步失败：${error.message}，请保持页面打开后重试`);
+            if (!scopeMatches(userId, storeKey, epoch)) return;
+            if (attempt === 2) { byId('retryAccountBtn').hidden = false; setSyncStatus('同步暂未完成，请在账户页重试'); }
             else await new Promise(resolve => setTimeout(resolve, 700 * (attempt + 1)));
           }
         }
       }, 180);
     }
+    function scopeMatches(userId, storeKey, epoch) {
+      return Boolean(userId && authUser?.id === userId && currentStoreKey === storeKey && authEpoch === epoch);
+    }
     async function runAutoSync() {
-      if (!hasSyncConfig() || !authUser || isApplyingCloudState || isAutoSyncing) return;
-      isAutoSyncing = true;
-      try {
-        await pullCloudState(false);
-      } catch (error) {
-        setSyncStatus(`自动同步暂不可用：${error.message}`);
-      } finally {
-        isAutoSyncing = false;
-      }
+      if (!hasSyncConfig() || !authUser || isApplyingCloudState) return;
+      const epoch = authEpoch, userId = authUser.id, storeKey = currentStoreKey;
+      if (syncFlight?.epoch === epoch) return syncFlight.promise;
+      const promise = pullCloudState(false).then(() => {
+        if (!scopeMatches(userId, storeKey, epoch)) return;
+        firstSyncPending = false;
+        if (firstSyncDirty) { firstSyncDirty = false; queueCloudSave(); }
+        byId('retryAccountBtn').hidden = true;
+      }).catch(() => {
+        if (!scopeMatches(userId, storeKey, epoch)) return;
+        const message = '已登录，云端同步暂未完成；可在账户页重试。';
+        setSyncStatus(message);
+        byId('retryAccountBtn').hidden = false;
+        if (firstSyncPending) showToast(message);
+      }).finally(() => { if (syncFlight?.promise === promise) syncFlight = null; });
+      syncFlight = { epoch, promise };
+      return promise;
     }
     function startAutoSync() {
       clearInterval(autoSyncTimer);
-      if (!authUser) return;
-      runAutoSync();
       autoSyncTimer = setInterval(() => {
         if (document.visibilityState === 'visible') runAutoSync();
       }, 30000);
@@ -2260,7 +2313,7 @@
     function renderAll() {
       renderExpensePlatforms(); renderHostSelect(); renderCategorySelects(); renderSummary(); renderRecent(); renderAttention(); renderInventory(); renderInventoryInputs(); renderExpenses(); renderHistory(); renderHosts(); renderChatHistory(); renderWardrobe(); loadInventoryImages();
       byId('monthlyBudget').value = state.monthlyBudget;
-      setAuthStatus();
+      renderSyncPanel();
       iconRefresh();
     }
     function expensePlatformNames(...lists) {
@@ -3390,70 +3443,167 @@
       closeAuthDrawer();
       document.querySelectorAll('.modal.open, .drawer.open').forEach(layer => layer.classList.remove('open'));
     });
-    byId('authForm').addEventListener('submit', async e => {
-      e.preventDefault();
-      try {
-        await loadSupabaseScript();
-        const email = byId('authEmail').value.trim();
-        const password = byId('authPassword').value;
-        setAuthMessage('正在登录...');
-        const { data, error } = await getSupabaseClient().auth.signInWithPassword({ email, password });
-        if (error) throw error;
-        activateAccountState(data.user);
-        renderAll();
-        setAuthStatus();
-        closeAuthDrawer();
-        byId('authPassword').value = '';
-        await pullCloudState(true);
-        startAutoSync();
-      } catch (error) {
-        const message = friendlyAuthError(error);
-        setSyncStatus(`登录失败：${message}`);
-        setAuthMessage(`登录失败：${message}`, true);
-        showToast('登录失败');
+    function setAuthBusy(busy) {
+      authBusy = busy;
+      byId('signInBtn').disabled = byId('signUpBtn').disabled = byId('signOutBtn').disabled = busy;
+      byId('authForm').setAttribute('aria-busy', String(busy));
+    }
+    function showAccountProblem(message) {
+      setSyncStatus(message);
+      setAuthMessage(message, true);
+      showToast(message);
+    }
+    function isAuthGatewayError(error) {
+      const status = Number(error?.status);
+      return status >= 520 && status <= 529;
+    }
+    async function signIn(client, credentials) {
+      let result = await client.auth.signInWithPassword(credentials);
+      if (isAuthGatewayError(result.error)) {
+        setAuthMessage(`登录服务暂时不可用（HTTP ${result.error.status}），正在重试一次…`);
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        result = await client.auth.signInWithPassword(credentials);
       }
-    });
-    byId('signUpBtn').addEventListener('click', async () => {
+      return result;
+    }
+    function enterVerifiedAccount(user, migrateGuest) {
+      if (!user?.id) throw new Error('缺少已认证账号');
+      firstSyncPending = true;
+      firstSyncDirty = false;
+      activateAccountState(user, { migrateGuest });
+      renderAll();
+      renderSyncPanel();
+      closeAuthDrawer();
+      byId('authPassword').value = '';
+      setSyncStatus('已登录，正在读取云端数据…');
+      startAutoSync();
+      return runAutoSync();
+    }
+    async function submitAccount(mode) {
+      if (authBusy || authUser) return;
+      const credentials = { email: byId('authEmail').value.trim(), password: byId('authPassword').value };
+      if (!credentials.email || !credentials.password) { setAuthMessage('请输入邮箱和密码。', true); return; }
+      resetRestoreRetries();
+      ++authEpoch;
+      setAuthBusy(true);
+      setAuthMessage('正在连接登录服务…');
+      let verified = false;
       try {
         await loadSupabaseScript();
-        const email = byId('authEmail').value.trim();
-        const password = byId('authPassword').value;
-        setAuthMessage('正在注册...');
-        const { data, error } = await getSupabaseClient().auth.signUp({ email, password });
+        const client = getSupabaseClient();
+        setAuthMessage(mode === 'login' ? '正在登录…' : '正在注册…');
+        const { data, error } = mode === 'login' ? await signIn(client, credentials) : await client.auth.signUp(credentials);
         if (error) throw error;
-        authUser = data.session?.user || null;
-        if (authUser) { activateAccountState(authUser); renderAll(); }
-        setSyncStatus(authUser ? '注册成功，已登录' : '注册成功，请查收确认邮件后登录');
-        setAuthMessage(authUser ? '注册成功，已登录' : '注册成功，请查收确认邮件后登录');
-        renderSyncPanel();
-        if (authUser) {
-          closeAuthDrawer();
-          byId('authPassword').value = '';
-          await pullCloudState(true);
-          startAutoSync();
+        if (mode === 'signup' && !data.session) {
+          setAuthMessage('注册已受理，请查收确认邮件后登录。');
+          return;
         }
+        verified = true;
+        await enterVerifiedAccount(mode === 'login' ? data.user : data.session.user, true);
       } catch (error) {
-        const message = friendlyAuthError(error);
-        setSyncStatus(`注册失败：${message}`);
-        setAuthMessage(`注册失败：${message}`, true);
-        showToast('注册失败');
-      }
-    });
+        const action = mode === 'login' ? '登录' : '注册';
+        showAccountProblem(verified ? '身份已验证，本机账号数据未能打开。请保留站点数据并重试。' : `${action}未完成：${friendlyAuthError(error)}`);
+      } finally { setAuthBusy(false); }
+    }
+    byId('authForm').addEventListener('submit', e => { e.preventDefault(); submitAccount('login'); });
+    byId('signUpBtn').addEventListener('click', () => submitAccount('signup'));
     byId('signOutBtn').addEventListener('click', async () => {
+      if (authBusy) return;
+      setAuthBusy(true);
+      resetRestoreRetries();
+      ++authEpoch;
+      stopAutoSync();
+      clearTimeout(syncTimer);
       try {
         await loadSupabaseScript();
-        await getSupabaseClient().auth.signOut();
+        const { error } = await getSupabaseClient().auth.signOut();
+        if (error) throw error;
         activateGuestState();
-        stopAutoSync();
+        firstSyncPending = false;
+        byId('retryAccountBtn').hidden = true;
         renderAll();
         setAuthStatus();
         showToast('已退出');
       } catch (error) {
-        setSyncStatus(`退出失败：${error.message}`);
-      }
+        setSyncStatus('退出未完成，请稍后重试。');
+        if (authUser) startAutoSync();
+      } finally { setAuthBusy(false); }
     });
-    window.addEventListener('focus', runAutoSync);
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') runAutoSync(); });
+    function resetRestoreRetries() {
+      clearTimeout(restoreTimer);
+      restoreTimer = null;
+      restoreAttempts = 0;
+      restoreNeedsRetry = false;
+    }
+    function scheduleRestoreRetry(epoch) {
+      if (epoch !== authEpoch || authUser || authBusy || restoreTimer !== null || restoreAttempts >= restoreDelays.length) return;
+      restoreNeedsRetry = true;
+      restoreTimer = setTimeout(() => {
+        restoreTimer = null;
+        if (epoch !== authEpoch || navigator.onLine === false || document.visibilityState === 'hidden') return;
+        retrySavedSession();
+      }, restoreDelays[restoreAttempts]);
+    }
+    function retrySavedSession() {
+      if (!restoreNeedsRetry || authBusy || authUser || restoreFlight?.epoch === authEpoch || restoreAttempts >= restoreDelays.length) return;
+      if (Date.now() - lastRestoreAttempt < 1000) { scheduleRestoreRetry(authEpoch); return; }
+      restoreAttempts++;
+      restoreNeedsRetry = false;
+      clearTimeout(restoreTimer);
+      restoreTimer = null;
+      restoreSavedAccount();
+    }
+    function restoreSavedAccount() {
+      if (authBusy || authUser || !hasSyncConfig()) return;
+      const epoch = authEpoch;
+      if (restoreFlight?.epoch === epoch) return restoreFlight.promise;
+      try {
+        const ref = new URL(syncConfig.supabaseUrl).hostname.split('.')[0];
+        if (!getPreference(`sb-${ref}-auth-token`) && !getPreference(ACCOUNT_SCOPE_MARKER)) return;
+      } catch { return; }
+      lastRestoreAttempt = Date.now();
+      const promise = verifySavedSession(epoch).finally(() => {
+        if (restoreFlight?.promise === promise) restoreFlight = null;
+      });
+      restoreFlight = { epoch, promise };
+      return promise;
+    }
+    async function verifySavedSession(epoch) {
+      let verified = false;
+      try {
+        await loadSupabaseScript();
+        if (epoch !== authEpoch) return;
+        const { data, error } = await getSupabaseClient().auth.getUser();
+        if (epoch !== authEpoch) return;
+        if (error?.name === 'AuthSessionMissingError' || error?.code === 'session_not_found') {
+          resetRestoreRetries();
+          byId('retryAccountBtn').hidden = true;
+          setAuthStatus();
+          return;
+        }
+        if (error) throw error;
+        resetRestoreRetries();
+        if (data.user) { verified = true; await enterVerifiedAccount(data.user, false); }
+      } catch (error) {
+        if (epoch !== authEpoch) return;
+        setSyncStatus(verified ? '身份已验证，本机账号数据未能打开。' : `登录状态待确认：${friendlyAuthError(error)}`);
+        byId('retryAccountBtn').hidden = false;
+        if (!verified && (isAuthGatewayError(error) || error?.name === 'AuthRetryableFetchError' || /network|failed to fetch|load failed|aborted|timeout/i.test(error?.message || ''))) {
+          scheduleRestoreRetry(epoch);
+        }
+      }
+    }
+    byId('retryAccountBtn').addEventListener('click', () => {
+      if (authUser) runAutoSync();
+      else { resetRestoreRetries(); restoreSavedAccount(); }
+    });
+    function reconnectAccount() {
+      if (authUser) runAutoSync();
+      else retrySavedSession();
+    }
+    window.addEventListener('focus', reconnectAccount);
+    window.addEventListener('online', reconnectAccount);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reconnectAccount(); });
 
     window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstallPrompt = e; byId('installBtn').hidden = false; });
     byId('installBtn').addEventListener('click', async () => { if (!deferredInstallPrompt) return; deferredInstallPrompt.prompt(); await deferredInstallPrompt.userChoice; deferredInstallPrompt = null; byId('installBtn').hidden = true; });
@@ -3468,11 +3618,8 @@
     renderAll();
     hydrateOfflineState(currentStoreKey);
     if (window.lucide) iconRefresh();
-    if (hasSyncConfig() && getPreference('slow-buy-account-scope-v1')) refreshAuthUser().then(user => {
-      if (!user) { activateGuestState(); renderAll(); }
-      setAuthStatus();
-      if (user) { renderAll(); return pullCloudState().then(startAutoSync); }
-    }).catch(error => { activateGuestState(); renderAll(); setSyncStatus(error.message); });
+    setAuthStatus();
+    restoreSavedAccount();
   </script>
 </body>
 </html>

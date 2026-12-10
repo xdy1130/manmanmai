@@ -1,5 +1,5 @@
-const CACHE = 'slow-buy-v70';
-const ASSETS = ['./', './index.html', './manifest.json', './app-icon.svg', './storage.js', './offline.js', './migrations.js', './expenses.js', './refunds.js', './inventory.js', './selectors.js?v=70'];
+const CACHE = 'slow-buy-v71-login-20261210';
+const ASSETS = ['./', './index.html', './manifest.json', './app-icon.svg', './storage.js?v=login-20261210', './vendor/supabase-2.120.0.js', './offline.js', './migrations.js', './expenses.js', './refunds.js', './inventory.js', './selectors.js?v=70'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)));

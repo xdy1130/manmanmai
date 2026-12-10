@@ -27,13 +27,13 @@ function loadState(storageKey = currentStoreKey) {
       }
     }
     function accountStoreKey(user) { return `${STORE_KEY}:account:${user.id}`; }
-    function activateAccountState(user) {
+    function activateAccountState(user, { migrateGuest = true } = {}) {
       if (!user?.id) return;
       const nextKey = accountStoreKey(user);
       const hasAccountCache = Boolean(localStorage.getItem(nextKey));
       const migrationOwner = localStorage.getItem(ACCOUNT_SCOPE_MARKER);
       const legacyState = localStorage.getItem(LEGACY_STATE_KEY);
-      if (!hasAccountCache && !migrationOwner) {
+      if (migrateGuest && !hasAccountCache && !migrationOwner) {
         let migrationSnapshot = currentStoreKey === STORE_KEY && hasPersonalData(state) ? state : null;
         if (!migrationSnapshot && legacyState) {
           try { migrationSnapshot = JSON.parse(legacyState); } catch { migrationSnapshot = null; }
@@ -45,8 +45,9 @@ function loadState(storageKey = currentStoreKey) {
           localStorage.setItem(STORE_KEY, JSON.stringify(structuredClone(defaultState)));
         }
       }
+      const loaded = loadState(nextKey);
       currentStoreKey = nextKey;
-      state = loadState(nextKey);
+      state = loaded;
       hydrateOfflineState(nextKey);
       inventoryImageLoadKey = '';
       inventoryImageCache = new Map();
