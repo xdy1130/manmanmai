@@ -1,0 +1,35 @@
+name: Service smoke check
+
+on:
+  schedule:
+    # UTC; Beijing 09:47, 17:47, and next-day 01:47.
+    - cron: '47 1,9,17 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/service-check.yml'
+      - 'scripts/check-service.py'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: service-smoke-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.repository == 'xdy1130/manmanmai' && github.event.repository.private == false
+    # Standard runners are free for this public repository. No artifact/cache uploads.
+    # GitHub can delay schedules and disables them after 60 days of repository inactivity.
+    # These checks do not guarantee Supabase will never pause or suffer an outage.
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Read the deployed application's public configuration
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # verified v4
+        with:
+          persist-credentials: false
+      - name: Check the site, authentication, and database route
+        run: python3 scripts/check-service.py
